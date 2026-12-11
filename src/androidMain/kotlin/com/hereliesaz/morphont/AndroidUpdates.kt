@@ -3,49 +3,42 @@ package com.hereliesaz.morphont
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.google.android.play.core.install.model.UpdateAvailability
-import com.google.android.play.core.ktx.requestAppUpdateInfo
+import com.hereliesaz.aznavrail.updates.AzUpdateChecker
+import com.hereliesaz.aznavrail.updates.AzUpdateChannel
+import com.hereliesaz.aznavrail.updates.AzUpdateResult
+import com.hereliesaz.aznavrail.updates.play.AzPlayUpdates
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
-/**
- * Android updates come from wherever this copy was installed: a copy Google Play installed asks Play
- * (the in-app update API) and opens its Play listing; any other copy -- the GitHub APK, sideloaded --
- * looks for a newer `.apk` among the GitHub Releases and opens that release.
- */
+/** Android delegates discovery to AzNavRail, retaining the editor's existing update UI. */
 class AndroidUpdates(context: Context) {
     private val context = context.applicationContext
     private val pkg = this.context.packageName
-
-    private fun installer(): String? = runCatching {
-        val pm = context.packageManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) pm.getInstallSourceInfo(pkg).installingPackageName
-        else @Suppress("DEPRECATION") pm.getInstallerPackageName(pkg)
-    }.getOrNull()
-
-    private fun versionName(): String {
-        val pm = context.packageManager
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
-        else @Suppress("DEPRECATION") pm.getPackageInfo(pkg, 0)
-        return info.versionName ?: "0"
-    }
-
-    private suspend fun fromPlay(): AvailableUpdate? {
-        val info = AppUpdateManagerFactory.create(context).requestAppUpdateInfo()
-        return if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
-            AvailableUpdate("", UpdateSource.PLAY, "market://details?id=$pkg")
-        } else null
-    }
 
     private fun view(url: String) =
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     val checker = UpdateChecker(
         check = {
-            if (installer() == PLAY_STORE) fromPlay()
-            else GitHubReleases.latest(AndroidFontStore.http, versionName(), { it.endsWith(".apk", ignoreCase = true) })
+            suspendCancellableCoroutine { continuation ->
+                AzUpdateChecker.query(this.context, GITHUB_REPOSITORY, playSource = AzPlayUpdates) { result ->
+                    if (!continuation.isActive) return@query
+                    when (result) {
+                        is AzUpdateResult.Available -> continuation.resume(when (result.channel) {
+                            AzUpdateChannel.PLAY -> AvailableUpdate("", UpdateSource.PLAY, "market://details?id=$pkg")
+                            AzUpdateChannel.GITHUB -> AvailableUpdate(result.offer.version, UpdateSource.GITHUB, result.url)
+                            AzUpdateChannel.OTHER -> null
+                        })
+                        is AzUpdateResult.UpToDate -> continuation.resume(null)
+                        is AzUpdateResult.Failed -> continuation.resumeWithException(IllegalStateException(result.reason))
+                        is AzUpdateResult.Skipped -> continuation.resumeWithException(
+                            IllegalStateException("Updates are unavailable for this build or managed by its store"),
+                        )
+                    }
+                }
+            }
         },
         open = { update ->
             try {
@@ -57,7 +50,4 @@ class AndroidUpdates(context: Context) {
         },
     )
 
-    private companion object {
-        const val PLAY_STORE = "com.android.vending"
-    }
 }
