@@ -18,6 +18,13 @@ version = Properties().apply {
 }.let { p -> listOf("versionMajor", "versionMinor", "versionPatch").joinToString(".") { p.getProperty(it, "0").trim() } }
 
 repositories {
+    exclusiveContent {
+        forRepository { maven("https://raw.githubusercontent.com/HereLiesAz/AzNavRail/update-maven/") }
+        filter {
+            includeModule("com.github.HereLiesAz.AzNavRail", "aznavrail-updates-compat")
+            includeModule("com.github.HereLiesAz.AzNavRail", "aznavrail-updates-play-compat")
+        }
+    }
     google()
     mavenCentral()
     maven("https://maven.pkg.github.com/HereLiesAz/convey") {
@@ -108,8 +115,9 @@ kotlin {
             dependencies {
                 implementation("androidx.activity:activity-compose:1.13.0")
                 // Play's in-app update API: whether a Play-installed copy has an update waiting.
-                implementation("com.google.android.play:app-update-ktx:2.1.0")
-                // app-update-ktx drags in androidx.fragment 1.1.0, which Play flags as outdated.
+                implementation("com.github.HereLiesAz.AzNavRail:aznavrail-updates-compat:7052fedf07d3235b74c4848ab5284031393c6d5b")
+                implementation("com.github.HereLiesAz.AzNavRail:aznavrail-updates-play-compat:7052fedf07d3235b74c4848ab5284031393c6d5b")
+                // The Play update adapter brings in androidx.fragment 1.1.0, which Play flags as outdated.
                 // Pin a current release so resolution picks it over the transitive one.
                 implementation("androidx.fragment:fragment:1.8.9")
             }
