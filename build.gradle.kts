@@ -18,6 +18,13 @@ version = Properties().apply {
 }.let { p -> listOf("versionMajor", "versionMinor", "versionPatch").joinToString(".") { p.getProperty(it, "0").trim() } }
 
 repositories {
+    exclusiveContent {
+        forRepository { maven("https://raw.githubusercontent.com/HereLiesAz/AzNavRail/update-maven/") }
+        filter {
+            includeModule("com.github.HereLiesAz.AzNavRail", "aznavrail-updates-compat")
+            includeModule("com.github.HereLiesAz.AzNavRail", "aznavrail-updates-play-compat")
+        }
+    }
     google()
     mavenCentral()
     maven("https://maven.pkg.github.com/HereLiesAz/convey") {
