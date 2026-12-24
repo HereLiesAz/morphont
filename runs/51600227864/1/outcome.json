@@ -1,0 +1,24 @@
+{
+  "repository": "HereLiesAz/morphont",
+  "repository_id": "1356357185",
+  "workflow_path": ".github/workflows/desktop-release.yml",
+  "execution_repository": "HereLiesAz/workflows",
+  "run_id": "51600227864",
+  "attempt": "1",
+  "created_at": "2026-12-24T14:01:38Z",
+  "conclusion": "failure",
+  "target_sha": "401fc06e55e94916b79cfbdad03d32372343d9f7",
+  "target_ref": "main",
+  "event": "workflow_dispatch",
+  "archive": {
+    "status": "complete",
+    "bytes": 218307,
+    "parts": [
+      {
+        "name": "logs.zip",
+        "bytes": 218307,
+        "sha": "0de39100f3297024a4f1dcf4a2cc3089731af8ad"
+      }
+    ]
+  }
+}
